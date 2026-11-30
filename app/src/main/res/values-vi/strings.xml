@@ -412,4 +412,11 @@
     <string name="publish_error_linkedin_destination">Chưa xác định được tài khoản LinkedIn đích hoặc tài khoản đã thay đổi. Hãy kết nối một tài khoản thành viên rồi gửi lại bản nháp.</string>
     <string name="channel_status_linkedin_read_reconnect">Kết nối lại để xin quyền đọc bình luận đã được phê duyệt. LinkedIn phải cấp quyền trong token mới.</string>
     <string name="publish_destination_title">Chưa xác định được tài khoản đích</string>
+    <string name="comment_inbox_category">Phân loại: %1$s</string>
+    <string name="comment_category_question">Câu hỏi</string>
+    <string name="comment_category_praise">Khen</string>
+    <string name="comment_category_feedback">Góp ý</string>
+    <string name="comment_category_negative">Tiêu cực</string>
+    <string name="comment_category_spam">Spam</string>
+    <string name="comment_category_unclassified">Chưa phân loại</string>
 </resources>

@@ -1,14 +1,18 @@
 package com.lttbdd.socialagent.di
 
+import com.lttbdd.socialagent.data.comments.ClassifyingCommentSync
+import com.lttbdd.socialagent.data.comments.CommentClassificationScheduler
 import com.lttbdd.socialagent.data.comments.CommentSync
 import com.lttbdd.socialagent.data.comments.CommentSyncRepository
-import dagger.Binds
 import dagger.Module
+import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 
 @Module
 @InstallIn(SingletonComponent::class)
-internal interface CommentSyncModule {
-    @Binds fun bindCommentSync(repository: CommentSyncRepository): CommentSync
+internal object CommentSyncModule {
+    @Provides
+    fun bindCommentSync(repository: CommentSyncRepository, scheduler: CommentClassificationScheduler): CommentSync =
+        ClassifyingCommentSync(repository, scheduler)
 }

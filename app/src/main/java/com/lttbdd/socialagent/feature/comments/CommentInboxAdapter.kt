@@ -11,6 +11,7 @@ import com.lttbdd.socialagent.core.database.dao.CommentPostKey
 import com.lttbdd.socialagent.core.database.dao.POST_EXCERPT_LENGTH
 import com.lttbdd.socialagent.core.model.ChannelType
 import com.lttbdd.socialagent.core.model.Comment
+import com.lttbdd.socialagent.core.model.CommentCategory
 import com.lttbdd.socialagent.core.model.CommentStatus
 import com.lttbdd.socialagent.databinding.ItemInboxCommentBinding
 import java.text.DateFormat
@@ -42,6 +43,7 @@ internal class CommentInboxAdapter : ListAdapter<CommentInboxItem, CommentInboxA
             )
             binding.time.text = dateFormat.format(Date(comment.createdAtMillis))
             binding.status.setText(comment.status.inboxLabel())
+            binding.category.text = context.getString(R.string.comment_inbox_category, context.getString(comment.category.inboxLabel()))
         }
     }
 
@@ -76,4 +78,13 @@ internal fun CommentStatus.inboxLabel(): Int = when (this) {
     CommentStatus.NEW -> R.string.comment_inbox_status_new
     CommentStatus.REPLIED -> R.string.comment_inbox_status_replied
     CommentStatus.IGNORED -> R.string.comment_inbox_status_ignored
+}
+
+internal fun CommentCategory?.inboxLabel(): Int = when (this) {
+    CommentCategory.QUESTION -> R.string.comment_category_question
+    CommentCategory.PRAISE -> R.string.comment_category_praise
+    CommentCategory.FEEDBACK -> R.string.comment_category_feedback
+    CommentCategory.NEGATIVE -> R.string.comment_category_negative
+    CommentCategory.SPAM -> R.string.comment_category_spam
+    null -> R.string.comment_category_unclassified
 }

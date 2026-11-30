@@ -43,5 +43,10 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/component_spacing_small"
             android:textAppearance="@style/TextAppearance.SocialAgent.Caption" />
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/category"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textAppearance="@style/TextAppearance.SocialAgent.Caption" />
     </LinearLayout>
 </com.lttbdd.socialagent.core.ui.components.AppCard>

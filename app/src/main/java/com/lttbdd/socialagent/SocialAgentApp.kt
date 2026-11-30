@@ -3,18 +3,19 @@ package com.lttbdd.socialagent
 import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import com.lttbdd.socialagent.data.comments.CommentClassificationScheduler
 import com.lttbdd.socialagent.data.comments.CommentSyncWorker
 import com.lttbdd.socialagent.data.publishing.PublishQueueRepository
 import com.lttbdd.socialagent.data.repository.ChannelRepository
 import dagger.hilt.android.HiltAndroidApp
+import javax.inject.Inject
+import javax.inject.Provider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import javax.inject.Inject
-import javax.inject.Provider
 
 /**
  * Cấu hình WorkManager dùng [HiltWorkerFactory] để worker (hàng đợi đăng bài F5) được inject repository.
@@ -33,6 +34,9 @@ class SocialAgentApp : Application(), Configuration.Provider {
     @Inject
     lateinit var channelRepository: Provider<ChannelRepository>
 
+    @Inject
+    internal lateinit var commentClassificationScheduler: CommentClassificationScheduler
+
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
 
@@ -50,6 +54,7 @@ class SocialAgentApp : Application(), Configuration.Provider {
             // Dọn kênh dang dở trước khi hẹn lại worker cho các bài còn trong hàng đợi.
             CommentSyncWorker.schedule(this@SocialAgentApp)
             publishQueue.resumePendingWork()
+            commentClassificationScheduler.schedule()
         }
     }
 }

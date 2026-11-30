@@ -414,4 +414,11 @@
     <string name="publish_error_linkedin_destination">LinkedIn destination is unavailable or ambiguous. Connect one member account, then submit the draft again.</string>
     <string name="channel_status_linkedin_read_reconnect">Reconnect to request approved comment read access. LinkedIn must grant the permission in the new token.</string>
     <string name="publish_destination_title">Publishing destination unavailable</string>
+    <string name="comment_inbox_category">Category: %1$s</string>
+    <string name="comment_category_question">Question</string>
+    <string name="comment_category_praise">Praise</string>
+    <string name="comment_category_feedback">Feedback</string>
+    <string name="comment_category_negative">Negative</string>
+    <string name="comment_category_spam">Spam</string>
+    <string name="comment_category_unclassified">Unclassified</string>
 </resources>
