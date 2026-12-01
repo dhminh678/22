@@ -105,17 +105,25 @@ class LlmModelCatalogTest {
             ModelWarning.POSSIBLY_INCOMPATIBLE_WITH_TASK,
             LlmModelCatalog.warning(LlmProvider.OPENAI, LlmTask.WRITE_POST, "gpt-x-image-input"),
         )
-        assertEquals(ModelValidation.VALID, LlmModelCatalog.validate(LlmProvider.OPENAI, LlmTask.GENERATE_IMAGE, "my-model"))
-        assertEquals(
-            ModelWarning.POSSIBLY_INCOMPATIBLE_WITH_TASK,
-            LlmModelCatalog.warning(LlmProvider.OPENAI, LlmTask.GENERATE_IMAGE, "my-model"),
-        )
         // Model ảnh phổ biến ngoài danh mục không bị cảnh báo nhầm.
-        assertNull(LlmModelCatalog.warning(LlmProvider.OPENAI, LlmTask.GENERATE_IMAGE, "dall-e-3"))
         assertNull(LlmModelCatalog.warning(LlmProvider.GEMINI, LlmTask.GENERATE_IMAGE, "imagen-4.0"))
         assertNull(LlmModelCatalog.warning(LlmProvider.GEMINI, LlmTask.WRITE_POST, "gemini-9-pro"))
         // Model trong danh mục dùng khai báo sẵn: không cảnh báo (sai loại việc thì validate đã chặn).
         assertNull(LlmModelCatalog.warning(LlmProvider.GEMINI, LlmTask.WRITE_POST, "gemini-2.5-flash"))
+    }
+
+    @Test
+    fun `OpenAI image generation accepts every GPT Image id and rejects DALL-E or non image models`() {
+        for (id in listOf("dall-e-3", "dall-e-2", "my-model")) {
+            assertEquals(id, ModelValidation.INCOMPATIBLE_WITH_TASK,
+                LlmModelCatalog.validate(LlmProvider.OPENAI, LlmTask.GENERATE_IMAGE, id))
+        }
+        // gpt-image-1 là model gợi ý trong danh mục; ID gpt-image-* ngoài danh mục (snapshot) cũng hợp lệ.
+        for (id in listOf("gpt-image-1", "gpt-image-1-2025-04-15")) {
+            assertEquals(id, ModelValidation.VALID,
+                LlmModelCatalog.validate(LlmProvider.OPENAI, LlmTask.GENERATE_IMAGE, id))
+        }
+        assertEquals(listOf("gpt-image-1"), LlmModelCatalog.suggestions(LlmProvider.OPENAI, LlmTask.GENERATE_IMAGE))
     }
 
     @Test

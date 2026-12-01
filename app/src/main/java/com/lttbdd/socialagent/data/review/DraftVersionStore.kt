@@ -33,15 +33,16 @@ interface DraftVersionStore {
     suspend fun getVersions(draftId: String): List<DraftVersion>
 
     /**
-     * Ghi nhận một phiên bản mới cho [draftId].
-     * Nếu [source] không phải [DraftVersionSource.RESTORED] và phiên bản mới nhất đã có cùng [text],
-     * trả về phiên bản mới nhất đó thay vì ghi trùng lặp.
+     * Ghi nhận một phiên bản mới cho [draftId] kèm alt text của ảnh lúc đó ([imageAltText], Issue #64).
+     * Nếu [source] không phải [DraftVersionSource.RESTORED] và phiên bản mới nhất đã có cùng [text] và cùng
+     * [imageAltText], trả về phiên bản mới nhất đó thay vì ghi trùng lặp.
      */
     suspend fun recordVersion(
         draftId: String,
         text: String,
         source: DraftVersionSource,
         createdAtMillis: Long = System.currentTimeMillis(),
+        imageAltText: String? = null,
     ): DraftVersion
 
     /** Xóa toàn bộ lịch sử phiên bản của [draftId]. Ném [IOException] nếu không thể xóa tệp. */
@@ -57,6 +58,7 @@ object NoOpDraftVersionStore : DraftVersionStore {
         text: String,
         source: DraftVersionSource,
         createdAtMillis: Long,
+        imageAltText: String?,
     ): DraftVersion = DraftVersion(
         id = UUID.randomUUID().toString(),
         draftId = draftId,
@@ -64,6 +66,7 @@ object NoOpDraftVersionStore : DraftVersionStore {
         text = text,
         source = source,
         createdAtMillis = createdAtMillis,
+        imageAltText = imageAltText,
     )
 
     override suspend fun clearVersions(draftId: String) = Unit
@@ -108,11 +111,17 @@ class FileDraftVersionStore(
         text: String,
         source: DraftVersionSource,
         createdAtMillis: Long,
+        imageAltText: String?,
     ): DraftVersion = withContext(ioDispatcher) {
         mutex.withLock {
             val current = readVersionsLocked(draftId)
             val latest = current.firstOrNull()
-            if (source != DraftVersionSource.RESTORED && latest != null && latest.text == text) {
+            if (
+                source != DraftVersionSource.RESTORED &&
+                latest != null &&
+                latest.text == text &&
+                latest.imageAltText == imageAltText
+            ) {
                 return@withLock latest
             }
 
@@ -124,6 +133,7 @@ class FileDraftVersionStore(
                 text = text,
                 source = source,
                 createdAtMillis = createdAtMillis,
+                imageAltText = imageAltText,
             )
             val updated = (listOf(newVersion) + current).take(maxVersionsPerDraft)
             writeVersionsAtomicallyLocked(draftId, updated)

@@ -41,6 +41,7 @@ private fun defaultAnswer(step: AgentStep) = when (step) {
     AgentStep.DRAFT -> "Bản nháp về AI agents."
     AgentStep.SELF_REVIEW -> "Bài cuối về AI agents. #AI"
     AgentStep.IMAGE_PROMPT -> "A robot writing at a desk."
+    AgentStep.PACKAGE -> "Robot đang viết bên bàn làm việc."
     else -> error("Bước $step không gọi LLM")
 }
 
@@ -52,7 +53,7 @@ private suspend fun FlowCollector<ChatChunk>.reply(text: String, usage: TokenUsa
     if (usage != null) emit(ChatChunk(delta = "", usage = usage))
 }
 
-/** Nhận diện bước qua câu "Task:" trong prompt hệ thống. */
+/** Nhận diện bước qua câu "Task:" trong prompt hệ thống. Alt text (#64) được sinh trong bước Đóng gói. */
 private fun stepOf(request: ChatRequest): AgentStep {
     val system = request.system()
     return when {
@@ -60,6 +61,7 @@ private fun stepOf(request: ChatRequest): AgentStep {
         "Task: write the complete post" in system -> AgentStep.DRAFT
         "Task: review the draft" in system -> AgentStep.SELF_REVIEW
         "Task: describe ONE image" in system -> AgentStep.IMAGE_PROMPT
+        "Task: write alt text" in system -> AgentStep.PACKAGE
         else -> error("Prompt không rõ bước")
     }
 }
@@ -175,16 +177,18 @@ class LlmChannelSubAgentTest {
 
         val events = agent.runCollecting(context())
 
-        assertEquals(llmSteps, llm.requests.map { stepOf(it) })
+        assertEquals(llmSteps + AgentStep.PACKAGE, llm.requests.map { stepOf(it) })
         assertEquals(defaultAnswer(AgentStep.OUTLINE), llm.requests[1].userJson().text("outline"))
         assertEquals(defaultAnswer(AgentStep.DRAFT), llm.requests[2].userJson().text("draft"))
         assertEquals(defaultAnswer(AgentStep.SELF_REVIEW), llm.requests[3].userJson().text("post"))
+        assertEquals(defaultAnswer(AgentStep.IMAGE_PROMPT), llm.requests[4].userJson().text("imageDescription"))
         assertEquals(
             ChannelImageRequest(
                 topicId = "t1",
                 channel = li,
                 description = defaultAnswer(AgentStep.IMAGE_PROMPT),
                 postText = defaultAnswer(AgentStep.SELF_REVIEW),
+                title = context().brief.topic,
             ),
             image.requests.single(),
         )
@@ -195,7 +199,7 @@ class LlmChannelSubAgentTest {
         assertEquals(li, draft.channel)
         assertEquals(defaultAnswer(AgentStep.SELF_REVIEW), draft.text)
         assertEquals("content://images/1", draft.imageUri)
-        assertNull(draft.imageAltText)
+        assertEquals(defaultAnswer(AgentStep.PACKAGE), draft.imageAltText)
         assertFalse(draft.approved)
     }
 
@@ -216,13 +220,15 @@ class LlmChannelSubAgentTest {
 
         llmSteps.forEach { step -> assertEquals(defaultAnswer(step), deltas(events, step)) }
         assertTrue(events.filterIsInstance<AgentEvent.TextDelta>().all { it.channel == li && it.delta.isNotEmpty() })
+        // Alt text không stream: kết quả có thể bị loại sau khi kiểm tra.
         assertEquals("", deltas(events, AgentStep.IMAGE) + deltas(events, AgentStep.PACKAGE))
         val usage = events.filterIsInstance<AgentEvent.StepFinished>().associate { it.step to it.usage }
         assertEquals(stepUsage, usage[AgentStep.OUTLINE])
         assertEquals(stepUsage, usage[AgentStep.SELF_REVIEW])
         assertEquals(TokenUsage.ZERO, usage[AgentStep.IMAGE_PROMPT])
         assertEquals(imageUsage, usage[AgentStep.IMAGE])
-        assertEquals(TokenUsage.ZERO, usage[AgentStep.PACKAGE])
+        // Token của request alt text nằm trong bước Đóng gói.
+        assertEquals(stepUsage, usage[AgentStep.PACKAGE])
     }
 
     @Test
@@ -380,13 +386,148 @@ class LlmChannelSubAgentTest {
 
     @Test
     fun `khong co trinh sinh anh thi dong goi ban nhap khong kem anh`() = runTest {
-        val events = LlmChannelSubAgent(ScriptedLlm(), ChannelWritingRules.of(fb)).runCollecting(context(fb))
+        val llm = ScriptedLlm()
+        val events = LlmChannelSubAgent(llm, ChannelWritingRules.of(fb)).runCollecting(context(fb))
 
-        val imageFinished = events.filterIsInstance<AgentEvent.StepFinished>().single { it.step == AgentStep.IMAGE }
-        assertEquals(TokenUsage.ZERO, imageFinished.usage)
+        val usage = events.filterIsInstance<AgentEvent.StepFinished>().associate { it.step to it.usage }
+        assertEquals(TokenUsage.ZERO, usage[AgentStep.IMAGE])
         val draft = (events.last() as AgentEvent.ChannelDone).draft
         assertNull(draft.imageUri)
         assertEquals("t1-facebook", draft.id)
+        // Không có ảnh thì không gọi LLM để sinh alt text và bước Đóng gói không tốn token.
+        assertEquals(llmSteps, llm.requests.map { stepOf(it) })
+        assertNull(draft.imageAltText)
+        assertEquals(TokenUsage.ZERO, usage[AgentStep.PACKAGE])
+    }
+
+    @Test
+    fun `alt text viet theo ngon ngu cua bai`() = runTest {
+        val image = RecordingImageGenerator(GeneratedImage("content://images/1"))
+        val llm = ScriptedLlm()
+
+        LlmChannelSubAgent(llm, ChannelWritingRules.of(li), image)
+            .runCollecting(context(li, brief(language = ContentLanguage.EN)))
+
+        val altTextRequest = llm.requests.single { stepOf(it) == AgentStep.PACKAGE }
+        assertEquals(LlmTask.WRITE_POST, altTextRequest.task)
+        assertTrue(altTextRequest.system().contains("Write in English"))
+        assertFalse(altTextRequest.system().contains(defaultAnswer(AgentStep.IMAGE_PROMPT)))
+    }
+
+    @Test
+    fun `loi khi sinh alt text thi kenh van xong voi bai va anh day du`() = runTest {
+        val llm = ScriptedLlm { step, _ ->
+            if (step == AgentStep.PACKAGE) {
+                emit(ChatChunk("Robot đang"))
+                error("lỗi https://llm.example/v1?key=sk-secret")
+            }
+            reply(defaultAnswer(step))
+        }
+        val image = RecordingImageGenerator(GeneratedImage("content://images/1"))
+
+        val events = LlmChannelSubAgent(llm, ChannelWritingRules.of(li), image).runCollecting(context())
+
+        assertEquals(AgentStep.entries, finished(events))
+        assertTrue(events.none { it is AgentEvent.ChannelFailed })
+        val draft = (events.last() as AgentEvent.ChannelDone).draft
+        assertEquals(defaultAnswer(AgentStep.SELF_REVIEW), draft.text)
+        assertEquals("content://images/1", draft.imageUri)
+        assertNull(draft.imageAltText)
+        val packageFinished = events.filterIsInstance<AgentEvent.StepFinished>().single { it.step == AgentStep.PACKAGE }
+        assertEquals(TokenUsage.ZERO, packageFinished.usage)
+    }
+
+    @Test
+    fun `alt text khong hop le hoac rong thi bo qua nhung van bao token da ton`() = runTest {
+        val invalidAnswers = listOf(
+            "Robot đang viết.\nÁnh sáng buổi sáng.",
+            "**Robot** đang viết.",
+            "a".repeat(ImageAltText.MAX_CHARS + 1),
+            "   ",
+        )
+        invalidAnswers.forEach { answer ->
+            val llm = ScriptedLlm { step, _ ->
+                reply(if (step == AgentStep.PACKAGE) answer else defaultAnswer(step))
+            }
+            val image = RecordingImageGenerator(GeneratedImage("content://images/1"))
+
+            val events = LlmChannelSubAgent(llm, ChannelWritingRules.of(li), image).runCollecting(context())
+
+            assertTrue(events.none { it is AgentEvent.ChannelFailed })
+            val draft = (events.last() as AgentEvent.ChannelDone).draft
+            assertEquals("content://images/1", draft.imageUri)
+            assertNull("Phải bỏ alt text: $answer", draft.imageAltText)
+            val packageFinished = events.filterIsInstance<AgentEvent.StepFinished>()
+                .single { it.step == AgentStep.PACKAGE }
+            assertEquals(stepUsage, packageFinished.usage)
+        }
+    }
+
+    @Test
+    fun `huy khi dang sinh alt text thi huy request LLM va khong dong goi ban nhap`() = runTest {
+        var llmCancelled = false
+        val llm = ScriptedLlm { step, _ ->
+            if (step != AgentStep.PACKAGE) {
+                reply(defaultAnswer(step))
+            } else {
+                emit(ChatChunk("Robot đang"))
+                try {
+                    awaitCancellation()
+                } finally {
+                    llmCancelled = true
+                }
+            }
+        }
+        val image = RecordingImageGenerator(GeneratedImage("content://images/1"))
+        val events = mutableListOf<AgentEvent>()
+        val job = launch { LlmChannelSubAgent(llm, ChannelWritingRules.of(li), image).run(context()) { events += it } }
+
+        runCurrent()
+        assertEquals(AgentEvent.StepStarted(li, AgentStep.PACKAGE), events.last())
+        val countBeforeCancel = events.size
+        job.cancel()
+        runCurrent()
+
+        assertTrue(job.isCancelled)
+        assertTrue(llmCancelled)
+        assertEquals(countBeforeCancel, events.size)
+        assertTrue(events.none { it is AgentEvent.ChannelDone || it is AgentEvent.ChannelFailed })
+    }
+
+    @Test
+    fun `anh template kem san alt text thi dung luon va khong goi LLM`() = runTest {
+        val llm = ScriptedLlm()
+        val image = RecordingImageGenerator(
+            GeneratedImage(
+                uri = "content://template/1",
+                altText = "AI agents\ntrong doanh nghiệp ",
+                fromDescription = false,
+            ),
+        )
+
+        val events = LlmChannelSubAgent(llm, ChannelWritingRules.of(li), image).runCollecting(context())
+
+        assertEquals(llmSteps, llm.requests.map { stepOf(it) })
+        val draft = (events.last() as AgentEvent.ChannelDone).draft
+        assertEquals("content://template/1", draft.imageUri)
+        // Alt text có sẵn vẫn được chuẩn hoá như alt text người dùng nhập: một dòng, bỏ khoảng trắng thừa.
+        assertEquals("AI agents trong doanh nghiệp", draft.imageAltText)
+        val packageFinished = events.filterIsInstance<AgentEvent.StepFinished>().single { it.step == AgentStep.PACKAGE }
+        assertEquals(TokenUsage.ZERO, packageFinished.usage)
+    }
+
+    @Test
+    fun `anh khong ve theo mo ta va khong kem alt text thi de trong, khong sinh tu mo ta`() = runTest {
+        val llm = ScriptedLlm()
+        val image = RecordingImageGenerator(GeneratedImage("content://template/1", fromDescription = false))
+
+        val events = LlmChannelSubAgent(llm, ChannelWritingRules.of(li), image).runCollecting(context())
+
+        assertEquals(llmSteps, llm.requests.map { stepOf(it) })
+        val draft = (events.last() as AgentEvent.ChannelDone).draft
+        assertEquals("content://template/1", draft.imageUri)
+        assertNull(draft.imageAltText)
+        assertTrue(events.none { it is AgentEvent.ChannelFailed })
     }
 
     @Test(expected = IllegalArgumentException::class)
@@ -494,5 +635,32 @@ class LlmChannelSubAgentTest {
         assertEquals(AgentEvent.ChannelFailed(fb, AgentStep.DRAFT, "LLM_EMPTY_RESPONSE"), failures[fb])
         assertEquals(AgentEvent.ChannelFailed(li, AgentStep.IMAGE, ChannelFailureReason.UNKNOWN), failures[li])
         assertTrue(events.none { it is AgentEvent.ChannelDone })
+    }
+
+    @Test
+    fun `orchestrator khong bao loi kenh khi chi phan alt text loi`() = runTest {
+        val llm = ScriptedLlm { step, request ->
+            val json = request.userJson()
+            when (step) {
+                AgentStep.IMAGE_PROMPT -> reply("Image for ${json.text("channel")}")
+                AgentStep.PACKAGE -> {
+                    if (json.text("imageDescription") == "Image for FACEBOOK") {
+                        throw LlmException(LlmFailure.RATE_LIMIT, httpStatus = 429)
+                    }
+                    reply("Ảnh minh hoạ cho LinkedIn")
+                }
+                else -> reply(defaultAnswer(step))
+            }
+        }
+        val image = ChannelImageGenerator { request -> GeneratedImage("content://images/${request.channel}") }
+
+        val events = ContentAgentImpl(llmChannelSubAgents(llm, image)).generate(brief()).toList()
+
+        assertTrue(events.none { it is AgentEvent.ChannelFailed })
+        val drafts = events.filterIsInstance<AgentEvent.ChannelDone>().associate { it.draft.channel to it.draft }
+        assertEquals("content://images/FACEBOOK", drafts.getValue(fb).imageUri)
+        assertNull(drafts.getValue(fb).imageAltText)
+        assertEquals("content://images/LINKEDIN", drafts.getValue(li).imageUri)
+        assertEquals("Ảnh minh hoạ cho LinkedIn", drafts.getValue(li).imageAltText)
     }
 }

@@ -110,11 +110,13 @@ class DefaultDraftVersionRepository @Inject constructor(
 
             // Bước 2: Room transaction đã commit chắc chắn → mới ghi phiên bản RESTORED vào tệp lịch sử.
             try {
+                // Ảnh không được lưu theo phiên bản nên khôi phục giữ alt text của ảnh hiện tại (#64).
                 val recorded = draftVersionStore.recordVersion(
                     draftId = draftId,
                     text = committedDraft.text,
                     source = DraftVersionSource.RESTORED,
                     createdAtMillis = now,
+                    imageAltText = committedDraft.imageAltText,
                 )
                 DraftRestoreResult.Restored(committedDraft, recorded)
             } catch (ce: CancellationException) {

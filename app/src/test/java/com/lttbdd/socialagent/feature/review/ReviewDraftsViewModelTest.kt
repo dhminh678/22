@@ -406,6 +406,17 @@ class ReviewDraftsViewModelTest {
             return DraftContentUpdateResult.Updated(updated)
         }
 
+        override suspend fun updateImageAltText(
+            draftId: String,
+            altText: String?,
+        ): DraftContentUpdateResult {
+            val current = items.value.firstOrNull { it.id == draftId }
+                ?: return DraftContentUpdateResult.NotFound
+            val updated = DraftApprovalGuard.onDraftContentEdited(current.copy(imageAltText = altText))
+            items.value = items.value.map { if (it.id == draftId) updated else it }
+            return DraftContentUpdateResult.Updated(updated)
+        }
+
         override suspend fun approveDraft(
             draftId: String,
             expectedText: String,

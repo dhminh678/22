@@ -66,6 +66,9 @@ class DraftHistoryAdapter(
                 charsText,
             )
             binding.tvVersionText.text = version.text
+            val altText = version.imageAltText
+            binding.tvVersionAltText.isVisible = altText != null
+            binding.tvVersionAltText.text = altText?.let { context.getString(R.string.history_alt_text_format, it) }
 
             binding.btnRestoreVersion.isVisible = !item.isCurrent
             binding.btnRestoreVersion.isEnabled = item.canRestore

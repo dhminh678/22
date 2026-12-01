@@ -20,6 +20,10 @@ enum class DraftVersionSource {
 
 /**
  * Một phiên bản lịch sử bất biến của bản nháp (F4, Issue #62).
+ *
+ * [imageAltText] là alt text của ảnh tại thời điểm ghi phiên bản (Issue #64), chỉ để xem lại. Ảnh không được lưu
+ * theo phiên bản nên khôi phục phiên bản chỉ đổi [text] và giữ alt text của ảnh hiện tại. Tệp lịch sử cũ không có
+ * trường này vẫn đọc được với giá trị `null`.
  */
 @Serializable
 data class DraftVersion(
@@ -29,4 +33,5 @@ data class DraftVersion(
     val text: String,
     val source: DraftVersionSource,
     val createdAtMillis: Long,
+    val imageAltText: String? = null,
 )

@@ -8,6 +8,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -156,5 +157,45 @@ class FileDraftVersionStoreTest {
         val versions = reopened.getVersions("draft-repair")
         assertEquals(listOf("Bản 3", "Bản 2", "Bản 1"), versions.map { it.text })
         assertEquals(1, dir.listFiles().orEmpty().size)
+    }
+
+    @Test
+    fun `recordVersion keeps alt text and records a new version when only alt text changes`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val dir = tempFolder.newFolder("alt-text")
+        val store = FileDraftVersionStore(baseDir = dir, ioDispatcher = dispatcher)
+
+        suspend fun record(source: DraftVersionSource, at: Long, altText: String?) =
+            store.recordVersion("draft-alt", "Cùng nội dung", source, at, imageAltText = altText)
+
+        val v1 = record(DraftVersionSource.AI_GENERATED, 1_000L, "Robot")
+        val duplicate = record(DraftVersionSource.MANUAL_EDIT, 2_000L, "Robot")
+        val altChanged = record(DraftVersionSource.MANUAL_EDIT, 3_000L, "Robot bên bàn gỗ")
+        val altCleared = record(DraftVersionSource.MANUAL_EDIT, 4_000L, null)
+
+        assertEquals(v1.id, duplicate.id)
+        assertEquals(listOf(1, 2, 3), listOf(v1, altChanged, altCleared).map { it.versionNumber })
+        val reopened = FileDraftVersionStore(baseDir = dir, ioDispatcher = dispatcher).getVersions("draft-alt")
+        assertEquals(listOf(null, "Robot bên bàn gỗ", "Robot"), reopened.map { it.imageAltText })
+    }
+
+    @Test
+    fun `history file written before alt text existed is still readable with null alt text`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val dir = tempFolder.newFolder("legacy")
+        val store = FileDraftVersionStore(baseDir = dir, ioDispatcher = dispatcher)
+        store.recordVersion("draft-legacy", "Bản cũ", DraftVersionSource.AI_GENERATED, 1_000L)
+        val file = dir.listFiles().orEmpty().single()
+        // JSON theo định dạng của #62, chưa có trường imageAltText.
+        file.writeText(
+            """[{"id":"v-1","draftId":"draft-legacy","versionNumber":1,"text":"Bản cũ",""" +
+                """"source":"AI_GENERATED","createdAtMillis":1000}]""",
+            Charsets.UTF_8,
+        )
+
+        val versions = store.getVersions("draft-legacy")
+
+        assertEquals(listOf("Bản cũ"), versions.map { it.text })
+        assertNull(versions.single().imageAltText)
     }
 }

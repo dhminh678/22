@@ -6,6 +6,7 @@ import com.lttbdd.socialagent.data.ai.ApiKeySource
 import com.lttbdd.socialagent.data.ai.GeminiClient
 import com.lttbdd.socialagent.data.ai.DataStoreTaskModelSelectionStore
 import com.lttbdd.socialagent.data.ai.LlmConfigurationSource
+import com.lttbdd.socialagent.data.ai.LlmUsageRecorder
 import com.lttbdd.socialagent.data.ai.OkHttpSseTransport
 import com.lttbdd.socialagent.data.ai.OpenAiClient
 import com.lttbdd.socialagent.data.ai.ProviderKeyAvailability
@@ -14,6 +15,9 @@ import com.lttbdd.socialagent.data.ai.TaskModelResolver
 import com.lttbdd.socialagent.data.ai.TaskModelSelectionStore
 import com.lttbdd.socialagent.data.apikeys.ApiKeyStore
 import com.lttbdd.socialagent.data.apikeys.KeyStorageStatus
+import com.lttbdd.socialagent.data.demo.DemoAwareLlmClient
+import com.lttbdd.socialagent.data.demo.DemoModeStore
+import com.lttbdd.socialagent.data.fake.FakeLlmClient
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -52,7 +56,12 @@ object LlmModule {
 
     @Provides
     @Singleton
-    fun llmClient(configurations: LlmConfigurationSource, keys: ApiKeySource): LlmClient {
+    fun llmClient(
+        configurations: LlmConfigurationSource,
+        keys: ApiKeySource,
+        usageRecorder: LlmUsageRecorder,
+        demoMode: DemoModeStore,
+    ): LlmClient {
         // Client riêng cho LLM, không ảnh hưởng HTTP/DI của mảng khác. Không có interceptor ghi log.
         val http = OkHttpClient.Builder()
             .followRedirects(false)
@@ -62,6 +71,15 @@ object LlmModule {
             .readTimeout(60, TimeUnit.SECONDS)
             .build()
         val transport = OkHttpSseTransport(EventSources.createFactory(http))
-        return RoutingLlmClient(configurations, keys, setOf(OpenAiClient(transport), GeminiClient(transport)))
+        // Usage cuối của mỗi lượt gọi thật được lưu để thống kê token/chi phí (#74, UsageModule).
+        val router = RoutingLlmClient(
+            configurations,
+            keys,
+            setOf(OpenAiClient(transport), GeminiClient(transport)),
+            usageRecorder,
+        )
+        // Chế độ Demo (#73): bật thì dùng LLM giả, không cần key và không gọi nhà cung cấp.
+        // Lượt gọi Demo không đi qua router nên không được ghi vào thống kê token/chi phí.
+        return DemoAwareLlmClient(real = router, demo = FakeLlmClient(), demoMode = demoMode)
     }
 }

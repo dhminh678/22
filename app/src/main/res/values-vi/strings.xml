@@ -246,7 +246,7 @@
     <string name="compose_channel_facebook">Trang Facebook</string>
     <string name="compose_channel_linkedin">LinkedIn</string>
     <string name="action_continue">Tiếp tục</string>
-    <string name="compose_submit_success">Tạo brief thành công</string>
+    <string name="compose_submit_success">Đã xác thực brief.</string>
 
     <!-- Tone options -->
     <string name="tone_professional">Chuyên nghiệp</string>
@@ -292,6 +292,8 @@
     <string name="preview_linkedin_see_more">…xem thêm</string>
     <string name="preview_linkedin_actions">Thích · Bình luận · Đăng lại · Gửi</string>
     <string name="preview_placeholder_body">Nhập nội dung để xem trước bài đăng…</string>
+    <string name="preview_draft_image">Ảnh bản nháp</string>
+    <string name="preview_draft_image_unavailable">Bản nháp này chưa có ảnh để xem.</string>
     <string name="preview_editor_hint">Chỉnh sửa nội dung bài viết</string>
     <string name="preview_char_count_format">%1$d / %2$d ký tự</string>
     <string name="preview_char_excess_format">Vượt quá giới hạn %1$d ký tự</string>
@@ -311,6 +313,16 @@
     <string name="preview_discard_action">Bỏ thay đổi</string>
     <string name="preview_stay_action">Ở lại</string>
     <string name="preview_action_history">Lịch sử phiên bản</string>
+    <!-- Feature F4 [N]: Alt text cho ảnh (Issue #64) -->
+    <string name="preview_alt_text_title">Alt text cho ảnh</string>
+    <string name="preview_alt_text_helper">Trình đọc màn hình sẽ đọc to mô tả này. Alt text được viết từ mô tả ảnh chứ không phải từ chính bức ảnh, nên hãy kiểm tra xem có khớp với ảnh không.</string>
+    <string name="preview_alt_text_missing">Chưa có alt text. Bạn có thể tự nhập bên dưới.</string>
+    <string name="preview_alt_text_hint">Mô tả ngắn nội dung ảnh (để trống nếu không cần)</string>
+    <string name="preview_alt_text_error_over_limit">Alt text quá dài. Hãy rút gọn cho vừa giới hạn.</string>
+    <string name="preview_alt_text_action_save">Lưu alt text</string>
+    <string name="preview_alt_text_save_success">Đã lưu alt text. Cần duyệt lại trước khi đăng bài.</string>
+    <string name="preview_alt_text_save_success_without_history">Đã lưu alt text và thu hồi duyệt, nhưng không ghi được mục lịch sử phiên bản.</string>
+    <string name="preview_alt_text_save_failed">Không thể lưu alt text. Vui lòng thử lại.</string>
 
     <!-- Feature F4: Lịch sử phiên bản bản nháp (Issue #62) -->
     <string name="history_header_title">Lịch sử phiên bản</string>
@@ -335,6 +347,7 @@
     <string name="history_load_error_message">Đã xảy ra lỗi khi tải lịch sử bản nháp. Vui lòng mở lại và thử lại.</string>
     <string name="history_load_failed">Không thể tải lịch sử phiên bản bản nháp. Vui lòng thử lại.</string>
     <string name="history_publishing_locked_warning">Bản nháp đang có bài chờ đăng hoặc đang đăng nên tạm khóa khôi phục phiên bản.</string>
+    <string name="history_alt_text_format">Alt text: %1$s</string>
 
     <!-- Feature F4: Cảnh báo nội dung trước khi đăng (Issue #65) -->
     <string name="warning_banner_title">Cảnh báo trước khi đăng</string>
@@ -370,6 +383,23 @@
     <string name="publish_status_open_post">Mở bài gốc</string>
     <string name="publish_status_open_failed">Không có ứng dụng nào trên máy mở được liên kết này.</string>
     <string name="publish_status_retrying">Sẽ tự thử lại. %1$s</string>
+    <!-- #111: xác nhận "Bài đã lên", thông báo theo kênh, TalkBack -->
+    <string name="publish_status_confirm_published_dialog_title">Đánh dấu bài đã lên?</string>
+    <string name="publish_status_confirm_published_dialog_message">Chỉ tiếp tục nếu bạn đã thấy bài trên kênh. Sau bước này, app sẽ không đăng lại bài này nữa.</string>
+    <string name="publish_status_confirm_published_action">Đúng, bài đã lên</string>
+    <string name="publish_status_publish_all_partial">%1$s, %2$s. Bấm Thử lại ở các kênh lỗi.</string>
+    <string name="publish_status_publish_all_failed">%1$s. Bấm Thử lại ở các kênh lỗi.</string>
+    <plurals name="publish_status_channels_queued">
+        <item quantity="other">%d kênh đã vào hàng đợi đăng bài</item>
+    </plurals>
+    <plurals name="publish_status_channels_failed">
+        <item quantity="other">%d kênh bị lỗi</item>
+    </plurals>
+    <string name="publish_status_cd_publish">Đăng lên %1$s</string>
+    <string name="publish_status_cd_retry">Thử đăng lại lên %1$s</string>
+    <string name="publish_status_cd_open_post">Mở bài gốc trên %1$s</string>
+    <string name="publish_status_cd_confirm_published">Bài đã lên %1$s</string>
+    <string name="publish_status_cd_requeue">Bài chưa lên %1$s, đăng lại</string>
     <string name="publish_error_network_unavailable">Không kết nối được mạng.</string>
     <string name="publish_error_rate_limited">Kênh đang giới hạn tần suất đăng bài.</string>
     <string name="publish_error_server_error">Kênh đang gặp sự cố tạm thời.</string>
@@ -412,4 +442,91 @@
     <string name="publish_error_linkedin_destination">Chưa xác định được tài khoản LinkedIn đích hoặc tài khoản đã thay đổi. Hãy kết nối một tài khoản thành viên rồi gửi lại bản nháp.</string>
     <string name="channel_status_linkedin_read_reconnect">Kết nối lại để xin quyền đọc bình luận đã được phê duyệt. LinkedIn phải cấp quyền trong token mới.</string>
     <string name="publish_destination_title">Chưa xác định được tài khoản đích</string>
+
+    <!-- Token và chi phí LLM theo ngày/tháng (F8, #74) -->
+    <string name="usage_title">Token &amp; chi phí</string>
+    <string name="usage_settings_description">Xem số token LLM đã dùng và chi phí ước tính theo ngày, theo tháng.</string>
+    <string name="usage_settings_manage">Xem mức sử dụng</string>
+    <string name="usage_description">Thống kê mọi lượt gọi LLM đã hoàn tất bằng API key của bạn trên máy này. Chi phí là ước tính theo bảng giá đối chiếu ngày %1$s, có thể khác hóa đơn của nhà cung cấp. Nội dung prompt và câu trả lời không được lưu ở đây.</string>
+    <string name="usage_loading">Đang tải thống kê</string>
+    <string name="usage_load_failed">Không tải được thống kê sử dụng. Vui lòng thử lại.</string>
+    <string name="usage_empty">Chưa có lượt gọi LLM nào. Số liệu sẽ xuất hiện sau khi agent viết bài hoặc phân loại comment.</string>
+    <string name="usage_today">Hôm nay</string>
+    <string name="usage_this_month">Tháng này</string>
+    <string name="usage_tokens_detail">%1$s token (vào %2$s · ra %3$s)</string>
+    <string name="usage_tokens_short">%1$s token</string>
+    <plurals name="usage_calls">
+        <item quantity="other">%1$s lượt gọi</item>
+    </plurals>
+    <string name="usage_cost_label">Chi phí ước tính: %1$s</string>
+    <string name="usage_cost_unknown">chưa xác định (model chưa có trong bảng giá)</string>
+    <plurals name="usage_cost_partial">
+        <item quantity="other">%1$s, chưa gồm %2$s lượt chưa rõ giá</item>
+    </plurals>
+    <string name="usage_row_detail">%1$s · %2$s · %3$s</string>
+    <string name="usage_history_title">Lịch sử</string>
+    <string name="usage_by_day">Theo ngày</string>
+    <string name="usage_by_month">Theo tháng</string>
+    <string name="usage_history_empty">Không có lượt gọi nào trong kỳ này.</string>
+    <string name="usage_breakdown_title">Tháng này theo provider, model và loại việc</string>
+    <string name="usage_breakdown_row_title">%1$s · %2$s</string>
+    <string name="usage_breakdown_row_detail">%1$s · %2$s</string>
+    <string name="usage_provider_anthropic">Anthropic</string>
+    <string name="usage_provider_openrouter">OpenRouter</string>
+    <string name="usage_clear">Xóa thống kê</string>
+    <string name="usage_clear_confirm_title">Xóa toàn bộ thống kê sử dụng?</string>
+    <string name="usage_clear_confirm_message">Lịch sử token và chi phí lưu trên máy này sẽ bị xóa và không khôi phục được. Việc này không thay đổi hóa đơn của nhà cung cấp.</string>
+    <string name="usage_clear_confirm">Xóa</string>
+    <string name="usage_cleared">Đã xóa thống kê sử dụng.</string>
+    <string name="usage_clear_failed">Không xóa được thống kê sử dụng. Vui lòng thử lại.</string>
+
+    <!-- #73: chế độ Demo -->
+    <string name="settings_demo_title">Chế độ Demo</string>
+    <string name="settings_demo_switch">Dùng chế độ Demo</string>
+    <string name="settings_demo_description">Dùng thử app bằng nội dung mẫu. Không cần API key, không gọi nhà cung cấp LLM và không tốn phí. Bản nháp vẫn cần bạn duyệt trước khi đăng.</string>
+    <string name="settings_demo_active">Đang bật chế độ Demo: nội dung AI là văn bản mẫu, không do model thật viết.</string>
+    <string name="settings_demo_save_failed">Không lưu được cài đặt chế độ Demo. Vui lòng thử lại.</string>
+
+    <!-- Feature F2: Nhật ký agent (Issue #31) -->
+    <string name="agent_log_title">Nhật ký agent</string>
+    <string name="agent_log_subtitle">Xem từng bước chạy của sub-agent, prompt, kết quả, số token và chi phí ước tính.</string>
+    <string name="agent_log_settings_description">Xem nhật ký các bước chạy agent, prompt, kết quả, số token và chi phí lưu trên thiết bị.</string>
+    <string name="agent_log_settings_manage">Xem nhật ký agent</string>
+    <string name="agent_log_filter_all">Tất cả</string>
+    <string name="agent_log_action_clear">Xóa nhật ký</string>
+    <string name="agent_log_empty_title">Chưa có nhật ký agent</string>
+    <string name="agent_log_empty_message">Các lượt chạy của AI agent sẽ hiện tại đây kèm prompt, kết quả, token và chi phí từng bước.</string>
+    <string name="agent_log_load_error_title">Không thể tải nhật ký agent</string>
+    <string name="agent_log_load_error_message">Đã xảy ra lỗi khi đọc nhật ký agent đã lưu. Vui lòng mở lại và thử lại.</string>
+    <string name="agent_log_load_failed">Không thể tải nhật ký agent. Vui lòng thử lại.</string>
+    <string name="agent_log_clear_dialog_title">Xóa toàn bộ nhật ký agent?</string>
+    <string name="agent_log_clear_dialog_message">Thao tác này xóa toàn bộ nhật ký chạy agent trên thiết bị. Bản nháp và bài đăng của bạn không bị ảnh hưởng.</string>
+    <string name="agent_log_clear_confirm">Xóa nhật ký</string>
+    <string name="agent_log_cleared">Đã xóa nhật ký agent.</string>
+    <string name="agent_log_clear_failed">Không thể xóa nhật ký agent. Vui lòng thử lại.</string>
+    <string name="agent_log_untitled_topic">Chủ đề chưa đặt tên</string>
+    <string name="agent_log_status_success">Hoàn tất</string>
+    <string name="agent_log_status_failed">Có lỗi</string>
+    <string name="agent_log_tokens_summary_format">%1$s token (%2$s vào / %3$s ra)</string>
+    <string name="agent_log_run_meta_format">%1$s · %2$s · %3$s</string>
+    <string name="agent_log_show_steps">Xem chi tiết bước</string>
+    <string name="agent_log_hide_steps">Thu gọn</string>
+    <string name="agent_log_step_outline">1. Dàn ý</string>
+    <string name="agent_log_step_draft">2. Bản nháp</string>
+    <string name="agent_log_step_self_review">3. Tự rà quy tắc kênh</string>
+    <string name="agent_log_step_image_prompt">4. Mô tả ảnh</string>
+    <string name="agent_log_step_image">5. Sinh ảnh</string>
+    <string name="agent_log_step_package">6. Đóng gói</string>
+    <string name="agent_log_step_status_running">Đang chạy</string>
+    <string name="agent_log_step_status_succeeded">Xong</string>
+    <string name="agent_log_step_status_failed">Lỗi</string>
+    <string name="agent_log_step_status_cancelled">Đã hủy</string>
+    <string name="agent_log_step_metrics_format">Token: %1$s vào / %2$s ra · Chi phí: %3$s</string>
+    <string name="agent_log_label_prompt">Prompt / Brief</string>
+    <string name="agent_log_label_output">Kết quả</string>
+    <string name="agent_log_empty_field">(Không có)</string>
+    <string name="agent_log_error_code_format">Mã lỗi: %1$s</string>
+    <string name="agent_log_cost_unknown">Chưa rõ</string>
+    <string name="agent_log_cost_partial_format">%1$s + chưa rõ</string>
+>>>>>>> main
 </resources>

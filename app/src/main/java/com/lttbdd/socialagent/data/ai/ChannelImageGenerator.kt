@@ -28,12 +28,23 @@ data class ChannelImageRequest(
     val channel: ChannelType,
     val description: String,
     val postText: String,
+    val title: String = "",
 )
 
-/** Ảnh đã sinh: [uri] để gắn vào bản nháp, [usage] là token/chi phí của bước sinh ảnh (nếu có). */
+/**
+ * Ảnh đã sinh: [uri] để gắn vào bản nháp, [usage] là token/chi phí của bước sinh ảnh (nếu có).
+ *
+ * Alt text (Issue #64):
+ * - [altText]: alt text có sẵn do nơi dựng ảnh biết chính xác nội dung ảnh (ví dụ chữ trên ảnh template).
+ *   Khác `null` thì sub-agent dùng luôn, không gọi LLM.
+ * - [fromDescription]: ảnh được vẽ theo mô tả của bước Mô tả ảnh. `false` (ảnh template) thì sub-agent không
+ *   sinh alt text từ mô tả, vì mô tả không khớp với ảnh.
+ */
 data class GeneratedImage(
     val uri: String,
     val usage: TokenUsage = TokenUsage.ZERO,
+    val altText: String? = null,
+    val fromDescription: Boolean = true,
 ) {
     init {
         require(uri.isNotBlank()) { "URI ảnh không được rỗng" }

@@ -65,7 +65,19 @@
         <action
             android:id="@+id/action_settings_to_model_selection"
             app:destination="@id/modelSelectionFragment" />
+        <action
+            android:id="@+id/action_settings_to_usage"
+            app:destination="@id/usageFragment" />
+        <action
+            android:id="@+id/action_settings_to_agent_logs"
+            app:destination="@id/agentLogFragment" />
     </fragment>
+
+    <!-- Token và chi phí LLM theo ngày/tháng (F8, #74) mở từ Cài đặt. -->
+    <fragment
+        android:id="@+id/usageFragment"
+        android:name="com.lttbdd.socialagent.feature.usage.UsageFragment"
+        android:label="@string/usage_title" />
 
     <fragment
         android:id="@+id/apiKeysFragment"
@@ -112,5 +124,11 @@
             android:name="draftId"
             app:argType="string" />
     </fragment>
+
+    <!-- Nhật ký agent (F2 — Issue #31) mở từ Cài đặt. -->
+    <fragment
+        android:id="@+id/agentLogFragment"
+        android:name="com.lttbdd.socialagent.feature.agentlog.AgentLogFragment"
+        android:label="@string/agent_log_title" />
 
 </navigation>

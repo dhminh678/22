@@ -55,6 +55,17 @@
             android:maxLines="5"
             android:textAppearance="@style/TextAppearance.SocialAgent.Body" />
 
+        <!-- Alt text của ảnh tại phiên bản này, chỉ để xem (Issue #64) -->
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/tvVersionAltText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/component_spacing_xsmall"
+            android:ellipsize="end"
+            android:maxLines="3"
+            android:textAppearance="@style/TextAppearance.SocialAgent.Caption"
+            android:visibility="gone" />
+
         <com.lttbdd.socialagent.core.ui.components.OutlinedButton
             android:id="@+id/btnRestoreVersion"
             android:layout_width="match_parent"

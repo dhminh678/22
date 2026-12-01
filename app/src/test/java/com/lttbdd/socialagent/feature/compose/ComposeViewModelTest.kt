@@ -4,10 +4,20 @@ import androidx.lifecycle.SavedStateHandle
 import com.lttbdd.socialagent.R
 import com.lttbdd.socialagent.core.model.ChannelType
 import com.lttbdd.socialagent.core.model.ContentLanguage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -17,6 +27,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ComposeViewModelTest {
 
     private lateinit var savedStateHandle: SavedStateHandle
@@ -24,8 +35,14 @@ class ComposeViewModelTest {
 
     @Before
     fun setUp() {
+        Dispatchers.setMain(StandardTestDispatcher())
         savedStateHandle = SavedStateHandle()
         viewModel = ComposeViewModel(savedStateHandle)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
     }
 
     @Test
@@ -196,6 +213,60 @@ class ComposeViewModelTest {
     }
 
     @Test
+    fun `submit emits only brief handoff without generation lifecycle events`() = runTest {
+        val observed = mutableListOf<ComposeEvent>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.events.toList(observed)
+        }
+        viewModel.onTopicChanged("A new post")
+        viewModel.onGoalChanged("Grow reach")
+        viewModel.onAudienceChanged("Mobile devs")
+        viewModel.onToneChanged("friendly")
+        viewModel.onChannelToggled(ChannelType.FACEBOOK, true)
+
+        viewModel.onSubmit()
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(ComposeEvent.BriefSubmitted(viewModel.uiState.value.submittedBrief!!, R.string.compose_submit_success)),
+            observed,
+        )
+    }
+
+    @Test
+    fun `invalid submit emits no handoff event`() = runTest {
+        val observed = mutableListOf<ComposeEvent>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.events.toList(observed)
+        }
+
+        viewModel.onSubmit()
+        advanceUntilIdle()
+
+        assertTrue(observed.isEmpty())
+        assertNull(viewModel.uiState.value.submittedBrief)
+    }
+
+    @Test
+    fun `recollecting events does not replay a consumed brief`() = runTest {
+        viewModel.onTopicChanged("A new post")
+        viewModel.onGoalChanged("Grow reach")
+        viewModel.onAudienceChanged("Mobile devs")
+        viewModel.onToneChanged("friendly")
+        viewModel.onChannelToggled(ChannelType.FACEBOOK, true)
+        viewModel.onSubmit()
+        assertTrue(viewModel.events.first() is ComposeEvent.BriefSubmitted)
+        val observed = mutableListOf<ComposeEvent>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.events.toList(observed)
+        }
+
+        advanceUntilIdle()
+
+        assertTrue(observed.isEmpty())
+    }
+
+    @Test
     fun `submit trims leading and trailing whitespace in TopicBrief`() = runTest {
         viewModel.onTopicChanged("  Topic with spaces  ")
         viewModel.onGoalChanged("  Grow reach  ")
@@ -222,9 +293,10 @@ class ComposeViewModelTest {
         viewModel.onChannelToggled(ChannelType.FACEBOOK, true)
 
         viewModel.onSubmit()
+        advanceUntilIdle()
         viewModel.onSubmit()
 
-        val emittedEvents = viewModel.events.take(2).toList()
+        val emittedEvents = viewModel.events.filterIsInstance<ComposeEvent.BriefSubmitted>().take(2).toList()
         assertEquals(2, emittedEvents.size)
         val firstBrief = (emittedEvents[0] as ComposeEvent.BriefSubmitted).brief
         val secondBrief = (emittedEvents[1] as ComposeEvent.BriefSubmitted).brief
@@ -243,7 +315,11 @@ class ComposeViewModelTest {
         viewModel.onChannelToggled(ChannelType.FACEBOOK, true)
         viewModel.onChannelToggled(ChannelType.LINKEDIN, true)
 
+        viewModel.onSubmit()
+        assertNotNull(viewModel.uiState.value.submittedBrief)
+
         val restoredViewModel = ComposeViewModel(savedStateHandle)
+        assertNull(restoredViewModel.uiState.value.submittedBrief)
         val restoredForm = restoredViewModel.uiState.value.formState
 
         assertEquals("Saved Topic", restoredForm.topic)

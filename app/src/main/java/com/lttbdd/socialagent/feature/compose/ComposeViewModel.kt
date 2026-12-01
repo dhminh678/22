@@ -174,18 +174,14 @@ class ComposeViewModel @Inject constructor(
     }
 
     /**
-     * Bấm nút Tiếp tục: kiểm tra hợp lệ, đóng gói [com.lttbdd.socialagent.core.model.TopicBrief]
-     * và phát sự kiện [ComposeEvent.BriefSubmitted].
-     * Trong phạm vi Issue #32 (chưa gắn màn tiến độ AI ở F2), form giữ nguyên dữ liệu để người dùng
-     * có thể chỉnh sửa lại và UI hiển thị thông báo xác nhận đã tạo brief.
+     * Xác thực và bàn giao brief qua [ComposeEvent.BriefSubmitted].
+     * ViewModel màn tiến độ (#29) sở hữu lượt chạy agent; Compose không khởi chạy hoặc collect agent.
      */
     fun onSubmit() {
         if (!validate()) return
 
         val brief = _uiState.value.formState.toTopicBrief()
-        _uiState.update { current ->
-            current.copy(submittedBrief = brief)
-        }
+        _uiState.update { it.copy(submittedBrief = brief) }
         _events.trySend(ComposeEvent.BriefSubmitted(brief, R.string.compose_submit_success))
     }
 

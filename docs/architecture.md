@@ -29,18 +29,59 @@ Các mảng giao tiếp với nhau **chỉ qua interface trong `core/`**:
 |---|---|---|
 | `core/social/SocialChannelClient` | B | F5 đăng bài (A), F6 comment (B), F7 số liệu (D) |
 | `core/ai/LlmClient` | C | ContentAgent (C), F6 phân loại + soạn trả lời (B) |
-| `core/ai/ContentAgent` | C | F3 nhập topic, F4 duyệt bài (D) |
+| `core/ai/ContentAgent` | C | F2 tiến độ (#29), F4 duyệt bài (D) |
 
 Mỗi interface có bản giả trong `data/fake/`, được gắn bằng `di/FakeDataModule.kt`. Nhờ vậy cả nhóm code song song
 được: khi bản thật xong, chủ mảng chỉ thay hàm `@Provides` tương ứng, code gọi không phải sửa.
 
 ```
-D (F3 nhập topic) ──► ContentAgent (C)
+F2 tiến độ (#29) ──► ContentAgent (C)
 D (F4 duyệt bài)  ──► ContentAgent (C)        rewrite / sinh lại ảnh
 D (F4 bấm Đăng)   ──► F5 hàng đợi (A) ──► SocialChannelClient (B)
 B (F6 comment)    ──► LlmClient (C)           phân loại, soạn trả lời
 D (F7 dashboard)  ──► Room snapshot (A) ◄── job lấy số liệu (B)
 ```
+
+## Phạm vi sinh ảnh (#28) và màn tiến độ (#29)
+
+| #28: pipeline ảnh và preview draft | #29: tiến độ và streaming trên UI |
+| --- | --- |
+| Cấu hình kích thước/tỷ lệ/phong cách theo kênh | Màn hình, ViewModel và adapter tiến độ |
+| Gọi API, kiểm tra dữ liệu ảnh và lưu ảnh nội bộ | Hiển thị tiến độ sáu bước và stream nội dung |
+| Template cục bộ, tiếng Việt có dấu và tiêu đề dài | Navigation, Bundle brief và khóa bàn giao |
+| Gắn `Draft.imageUri`, lưu bài chữ khi không tạo được ảnh | Vòng đời màn tiến độ, hủy/chạy lại theo ticket liên quan |
+| Preview ảnh hoặc thông báo ảnh chưa được tạo | Khôi phục giao diện và phiên chạy của màn tiến độ |
+
+- `ContentAgentModule` tiếp tục cung cấp pipeline thật được bọc bằng `SavingContentAgent`.
+  Pipeline có thể được gọi và kiểm thử qua `ContentAgent`; giao diện tiến độ sẽ do #29 tích hợp.
+- Compose giữ trách nhiệm biểu mẫu F3: xác thực, tạo brief và phát `BriefSubmitted`.
+  Nhánh #28 chỉ hiển thị xác nhận brief hợp lệ; không khởi chạy agent hoặc triển khai điều phối
+  màn tiến độ. Một lần bấm Tiếp tục trên nhánh riêng này chưa phải luồng sinh bài end-to-end.
+- #29 sở hữu việc điều hướng, chặn bàn giao lặp và khởi chạy/collect agent một lần cho mỗi phiên.
+  PR #126 ở `Bthangnguyen/Mobile-Project-` là nguồn tham chiếu cho #29, không tự động trở thành
+  thay đổi trong repository `dhminh678/22`. Phần UI #29 đã đưa vào `03d8232` được gỡ khỏi #28;
+  chưa chuyển hoặc cập nhật nhánh #29 bằng thay đổi này.
+- Không đổi hợp đồng `ContentAgent`, không bỏ các sự kiện pipeline và không thay DI thật bằng fake
+  để tách UI. Preview ảnh và trạng thái không có ảnh tiếp tục nằm trong phạm vi #28.
+- Giữ các test `DraftImagesTest`, `ProviderImageApiTest`, `DraftImageFilesTest`,
+  `DraftImageTemplateTest`, `LlmChannelSubAgentTest` và `ContentAgentImplTest`: bao phủ ảnh theo
+  từng kênh, API/fallback, timeout/hủy, dữ liệu ảnh không hợp lệ, template tiếng Việt/tiêu đề dài,
+  gắn URI và lưu bài chữ khi cả hai đường tạo ảnh thất bại. Các test UI tiến độ thuộc #29.
+
+### Vòng đời ảnh tạm khi sinh bài (#28)
+
+Mỗi lần collect `SavingContentAgent.generate()` hoặc `regenerate()` tạo một `PendingDraftImages`
+riêng trong coroutine context. Storage đăng ký URI ngay trong tác vụ ghi IO, trước điểm trả kết quả
+có thể bị hủy; `DraftImages` cũng đăng ký URI từ các implementation lưu/template khác.
+
+- Ảnh chưa có draft tham chiếu thuộc phiên tạm, kể cả khi `ChannelDone` còn nằm trong buffer.
+- Khi lưu draft, thao tác lưu và chuyển quyền sở hữu ảnh hoàn tất trong `NonCancellable`.
+  Draft đã commit nhưng ghi lịch sử lỗi vẫn giữ ảnh và phát cảnh báo như trước.
+- Sau khi upstream dừng, `finally` dọn ảnh còn tạm trong `NonCancellable`, bao gồm khi hủy,
+  lỗi lưu hoặc lỗi phát sự kiện. Phiên sinh đồng thời không dọn ảnh của nhau.
+- Lời gọi storage riêng không có phiên tự dọn nếu bị hủy sau ghi file nhưng trước khi trả URI.
+- Cleanup là best effort nếu hệ thống từ chối xóa; cơ chế này xử lý hủy coroutine, không bảo đảm
+  dọn file khi tiến trình bị kết thúc đột ngột trước khi chạy `finally`.
 
 ## Quy tắc thay đổi hợp đồng
 
