@@ -32,7 +32,8 @@ internal class FacebookClient(
 
     override suspend fun publish(draft: Draft, idempotencyKey: String): PublishResult {
         if (!draft.approved || draft.channel != type) return PublishResult.PermanentError(PublishErrorReason.CONTENT_REJECTED)
-        val (id, token) = destinations.resolve(type, idempotencyKey)
+        val (id, token) = readPublishDestination { destinations.resolve(type, idempotencyKey) }
+            .getOrElse { return PublishResult.RetryableError(DESTINATION_STORAGE_ERROR) }
             ?: return PublishResult.PermanentError(PublishErrorReason.PERMISSION_DENIED)
         if (token.isFacebookProfile != false || !pageId.matches(id)) {
             return PublishResult.PermanentError(PublishErrorReason.PERMISSION_DENIED)

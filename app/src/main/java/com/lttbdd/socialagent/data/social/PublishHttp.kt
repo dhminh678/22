@@ -8,6 +8,7 @@ import com.lttbdd.socialagent.core.publishing.PublishErrorReason.DUPLICATE_CONTE
 import com.lttbdd.socialagent.core.publishing.PublishErrorReason.PERMISSION_DENIED
 import com.lttbdd.socialagent.core.publishing.PublishErrorReason.RATE_LIMITED
 import com.lttbdd.socialagent.core.publishing.PublishErrorReason.SERVER_ERROR
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -99,6 +100,25 @@ internal fun retryAfterMillis(header: String?, now: Long): Long? {
     } catch (_: ArithmeticException) {
         Long.MAX_VALUE
     }
+}
+
+/**
+ * Mã lỗi khi không đọc được tài khoản/token đích (DataStore, Keystore). Trùng giá trị với
+ * `PublishQueueRepository.REASON_STORAGE` để màn Trạng thái đăng hiện câu lỗi bộ nhớ đã có.
+ */
+internal const val DESTINATION_STORAGE_ERROR = "storage_error"
+
+/**
+ * Đọc tài khoản đích trước khi tạo request. Lỗi kho xảy ra khi bài chắc chắn chưa rời máy, nên trả
+ * [PublishResult.RetryableError] để hàng đợi thử lại. Nếu để exception lọt ra, hàng đợi coi là
+ * "không rõ kết quả" và bắt người dùng tự kiểm tra một bài chưa hề được gửi.
+ */
+internal suspend fun <T : Any> readPublishDestination(read: suspend () -> T?): Result<T?> = try {
+    Result.success(read())
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    Result.failure(e)
 }
 
 internal fun checkPublishHttpStatus(status: Int, header: String?, now: Long): PublishResult.RetryableError? {

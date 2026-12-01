@@ -6,6 +6,7 @@ import com.lttbdd.socialagent.core.model.PublishResult
 import com.lttbdd.socialagent.core.social.SocialChannelClient
 import com.lttbdd.socialagent.core.publishing.PublishErrorReason
 import com.lttbdd.socialagent.data.model.OAuthToken
+import com.lttbdd.socialagent.data.publishing.PublishQueueRepository
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -32,11 +33,39 @@ class SocialPublishClientsTest {
     private var pages = listOf("123" to OAuthToken("test-page", null, isFacebookProfile = false))
     private var members = listOf("member" to OAuthToken("test-member", null, "w_member_social"))
     private val bindingIds = mutableMapOf<Pair<ChannelType, String>, String>()
+    private var accountsFailure: Exception? = null
+    private var bindingFailure: Exception? = null
     private val destinations = PublishDestinations(
-        PublishingAccounts { if (it == ChannelType.FACEBOOK) pages else members },
-        { channel, key -> bindingIds[channel to key] },
+        PublishingAccounts {
+            accountsFailure?.let { failure -> throw failure }
+            if (it == ChannelType.FACEBOOK) pages else members
+        },
+        { channel, key ->
+            bindingFailure?.let { failure -> throw failure }
+            bindingIds[channel to key]
+        },
         { channel, key, accountId -> bindingIds[channel to key] = accountId },
     )
+
+    @Test
+    fun destinationStorageErrorIsRetryableAndSendsNoRequest() = runTest {
+        val fixture = FakeHttp(body = """{"id":"123_456"}""")
+        for (client in listOf(facebook(fixture), linkedIn(fixture))) {
+            val key = client.requirePublishKey()
+            for (failAccounts in listOf(true, false)) {
+                accountsFailure = IllegalStateException("kho token lỗi").takeIf { failAccounts }
+                bindingFailure = IOException("kho liên kết lỗi").takeIf { !failAccounts }
+
+                assertEquals(
+                    PublishResult.RetryableError(PublishQueueRepository.REASON_STORAGE),
+                    client.publish(draft(client.type), key),
+                )
+            }
+            accountsFailure = null
+            bindingFailure = null
+        }
+        assertTrue(fixture.requests.isEmpty())
+    }
 
     @Test
     fun facebookFeedSendsFormEncodedMessageAndLinkWithTokenOnlyInHeader() = runTest {
