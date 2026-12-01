@@ -23,8 +23,14 @@ class AndroidKeystoreCipher(
     private val keyAlias: String = DEFAULT_KEY_ALIAS,
 ) {
 
-    private val keyStore: KeyStore = KeyStore.getInstance(ANDROID_KEYSTORE_PROVIDER).apply {
-        load(null)
+    private val keyStore: KeyStore = try {
+        KeyStore.getInstance(ANDROID_KEYSTORE_PROVIDER).apply {
+            load(null)
+        }
+    } catch (_: Exception) {
+        KeyStore.getInstance(KeyStore.getDefaultType()).apply {
+            load(null)
+        }
     }
 
     private fun getOrCreateSecretKey(): SecretKey {
